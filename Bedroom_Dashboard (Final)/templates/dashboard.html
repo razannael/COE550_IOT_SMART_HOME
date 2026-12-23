@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="5">
+  <title>Smart home dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+
+  {% if data %}
+  <!-- Chart code from weatherman templates/index.html (MIT, prdktntwcklr); only the title and column name changed -->
+        <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+        <script type="text/javascript">
+
+        google.charts.load('current', {'packages':['corechart']});
+        google.charts.setOnLoadCallback(drawTempChart);
+        
+        function drawTempChart() {
+            var data = new google.visualization.DataTable();
+
+            var date_formatter = new google.visualization.DateFormat({
+                pattern: "yyyy-MM-dd HH:mm"
+            });
+
+            var value_formatter = new google.visualization.NumberFormat({
+                fractionDigits: 2
+            });
+
+            data.addColumn('date', 'Time');
+            data.addColumn('number', {{ chart_title|tojson }});
+
+            data.addRows([
+                {% for row in data %}
+                    [new Date({{row[0][0:4]}},{{row[0][5:7]}}-1,{{row[0][8:10]}},{{row[0][11:13]}},{{row[0][14:16]}}),{{'%0.2f'|format(row[1])}}],
+                {% endfor %}
+            ]);
+
+            date_formatter.format(data, 0);
+            value_formatter.format(data, 1);
+
+            var options = {
+                title: {{ chart_title|tojson }},
+                hAxis: {
+                    format: 'yyyy-MM-dd HH:mm'
+                },
+                vAxis: {
+                    format: '0.00'
+                },
+                legend: {position: 'none'},
+                colors: ['#3374ca'],
+                lineWidth: 3,
+            };
+
+            var chart = new google.visualization.LineChart(document.getElementById('chart_temps'));
+
+            chart.draw(data, options);
+        }
+        </script>
+  {% endif %}
+</head>
+<body>
+  <header>
+    <strong>Smart Home</strong>
+    <span>{% if mode == "AWAY" %}Away mode{% else %}Home mode{% endif %} | COE 550 IoT Project</span>
+  </header>
+
+  <main>
+    <h1>Smart home dashboard</h1>
+
+    {% if not siren.time %}
+    <section class="alert unknown">
+      <h2>Siren: no report yet</h2>
+      <p>Waiting for Security_Subscriber to report the siren.</p>
+    </section>
+    {% elif not siren.fresh %}
+    <section class="alert unknown">
+      <h2>Siren: state unknown</h2>
+      <p>The last report was {{ siren.state }} at {{ siren.time }} UTC, more than 30 seconds ago,
+         so it may have changed since.</p>
+    </section>
+    {% elif siren.state == "ON" %}
+    <section class="alert on">
+      <h2>Siren ON</h2>
+      <p>Kitchen smoke 40 or more, living room CO 40 or more, or motion or an open gate in Away mode.
+         Reported at {{ siren.time }} UTC.</p>
+    </section>
+    {% else %}
+    <section class="alert off">
+      <h2>Siren off</h2>
+      <p>Reported at {{ siren.time }} UTC.</p>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>House mode</h2>
+      <form method="post" action="{{ url_for('change_mode') }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button name="value" value="HOME" {% if mode == "HOME" %}class="chosen"{% endif %}>Home</button>
+        <button name="value" value="AWAY" {% if mode == "AWAY" %}class="chosen"{% endif %}>Away</button>
+      </form>
+      {% if mode == "AWAY" %}
+      <p>Away: bedroom and living room devices are off unless you switch them on below.
+         Intrusion alarms are armed: motion or an open gate turns on the siren and both cameras.
+         Smoke and CO protection and the kitchen protection keep working.</p>
+      {% else %}
+      <p>Home: bedroom and living room devices follow their rules.
+         Intrusion alarms are disarmed. Smoke and CO protection remain active,
+         and the kitchen protection keeps working.</p>
+      {% endif %}
+      <p class="note">
+        {% if not controller.time %}Waiting for the security controller to report its mode.
+        {% elif not controller.fresh %}No mode report from the security controller since {{ controller.time }} UTC.
+        {% elif controller.mode == mode %}Security controller confirmed {{ mode|capitalize }} at {{ controller.time }} UTC.
+        {% else %}Security controller reports {{ controller.mode|capitalize }}; waiting for it to switch to {{ mode|capitalize }}.
+        {% endif %}
+      </p>
+    </section>
+
+    {% for room in rooms %}
+    <section class="room">
+      <h2>{{ room.name }}
+        <span class="status">
+          {% if room.live == room.expected %}Live readings
+          {% elif room.live > 0 %}{{ room.live }} of {{ room.expected }} sensors live
+          {% elif room.heard %}No recent readings
+          {% else %}Waiting for Packet Tracer
+          {% endif %}
+        </span>
+      </h2>
+      <div class="cards">
+        {% for card in room.cards %}
+        <div class="card">
+          <h3>{{ card.name }}</h3>
+          <p class="reading">{{ card.reading }} {{ card.unit }}</p>
+          <p class="note">
+            {% if not card.time %}Waiting for first reading
+            {% elif card.on_change %}Changed at {{ card.time }} UTC
+            {% elif card.fresh %}Last read at {{ card.time }} UTC
+            {% else %}Stale reading from {{ card.time }} UTC
+            {% endif %}
+          </p>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if room.id in ("bedroom", "livingroom") %}
+      <div class="card">
+        <h3>Manual control</h3>
+        <table>
+          {% for topic, name in devices.items() if topic.startswith(room.id + "/") %}
+          <tr>
+            <td>{{ name }}</td>
+            <td>
+              <form method="post" action="{{ url_for('manual_control') }}">
+                <input type="hidden" name="token" value="{{ token }}">
+                <input type="hidden" name="device" value="{{ topic }}">
+                <input type="number" name="minutes" value="5" min="1" max="120" aria-label="Minutes"> min
+                <button name="value" value="ON">On</button>
+                <button name="value" value="OFF" class="off">Off</button>
+                <button name="value" value="AUTO" class="auto">Auto</button>
+              </form>
+            </td>
+            <td>
+              {% if topic in on_until %}On until <strong>{{ on_until[topic] }}</strong> UTC
+              {% elif last_requests[topic] == "OFF" %}Off until you press On or Auto
+              {% else %}Follows the rules and the mode
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    <section class="card">
+      <h2>Past hour</h2>
+      <form method="get" action="{{ url_for('dashboard') }}">
+        <select name="sensor" aria-label="Sensor">
+          {% for topic, name in chart_choices %}
+          <option value="{{ topic }}" {% if topic == chart_topic %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        <button>Show</button>
+      </form>
+      {% if data %}
+      <div id="chart_temps" class="chart"></div>
+      <p>Lowest <strong>{{ '%.1f'|format(summary.low) }} {{ summary.unit }}</strong>,
+         highest <strong>{{ '%.1f'|format(summary.high) }} {{ summary.unit }}</strong>,
+         average <strong>{{ '%.1f'|format(summary.mean) }} {{ summary.unit }}</strong>
+         ({{ summary.count }} readings)</p>
+      {% else %}
+      <p class="note">No readings of {{ chart_title }} in the past hour.</p>
+      {% endif %}
+      <p>Reading log:
+        {% for room in rooms %}
+        <a href="{{ url_for('history', room=room.id) }}" target="_blank">{{ room.name }}</a>{% if not loop.last %} |{% endif %}
+        {% endfor %}
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Rules</h2>
+      <table>
+        <tr><th>Room</th><th>Device</th><th>On</th><th>Off</th><th>In Away mode</th></tr>
+        <tr><td>Bedroom</td><td>Cooler</td><td>24 °C or more</td><td>20 °C or less</td><td>off</td></tr>
+        <tr><td>Bedroom</td><td>Humidifier</td><td>40% or less</td><td>50% or more</td><td>off</td></tr>
+        <tr><td>Bedroom</td><td>Lamp</td><td>Dark</td><td>Bright</td><td>off</td></tr>
+        <tr><td>Living room</td><td>Cooler</td><td>25 °C or more</td><td>20 °C or less</td><td>off</td></tr>
+        <tr><td>Living room</td><td>Light</td><td>motion</td><td>no motion</td><td>off</td></tr>
+        <tr><td>Kitchen</td><td>Fire alarm</td><td>35 °C or more</td><td>below 35 °C</td><td>same</td></tr>
+        <tr><td>Kitchen</td><td>Water valve</td><td>reset button while water is normal</td><td>water 10 cm or more</td><td>same</td></tr>
+        <tr><td>Whole house</td><td>Siren</td><td>kitchen smoke 40 or more, or living room CO 40 or more</td><td>every cause cleared</td><td>also motion or open gate</td></tr>
+        <tr><td>Surroundings</td><td>Right and left cameras</td><td>never</td><td>no motion and gate closed</td><td>motion or open gate</td></tr>
+      </table>
+      <p class="note">Manual On lasts the minutes you enter, then the device goes back to its rules (off in
+         Away mode). Off holds until On or Auto. Changing the mode hands every device back to the rules.</p>
+    </section>
+  </main>
+
+  <footer>The page refreshes every 5 seconds. All times are UTC.</footer>
+</body>
+</html>

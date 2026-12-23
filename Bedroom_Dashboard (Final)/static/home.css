@@ -1,0 +1,203 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* green at the top fading into yellow */
+  background: linear-gradient(#cdeccf, #fff3b0);
+  color: #1b3a1e;
+  font-family: "Times New Roman", Times, serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 32px;
+  background: #2e7d32;
+  color: #fffbe6;
+  font-size: 18px;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+h1 {
+  margin: 28px 0 4px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+/* one block per room */
+.room h2 {
+  margin-top: 22px;
+}
+
+.room .status {
+  font-weight: normal;
+  font-size: 16px;
+}
+
+
+a {
+  color: #2e7d32;
+}
+
+.status {
+  font-size: 18px;
+}
+
+.cards,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.card {
+  background: #fffde7;
+  border: 1px solid #a5d6a7;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 14px;
+}
+
+.cards .card,
+.grid .card {
+  margin-bottom: 0;
+}
+
+/* takes the whole row */
+.grid .wide {
+  grid-column: 1 / -1;
+}
+
+/* house-wide siren banner at the top */
+.alert {
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin: 16px 0 14px;
+  border: 1px solid;
+}
+
+.alert p {
+  margin: 4px 0 0;
+}
+
+.alert.on {
+  background: #c62828;
+  border-color: #8e0000;
+  color: white;
+}
+
+.alert.off {
+  background: #e8f5e9;
+  border-color: #2e7d32;
+}
+
+.alert.unknown {
+  background: #eeeeee;
+  border-color: #9e9e9e;
+  color: #424242;
+}
+
+.reading {
+  margin: 8px 0;
+  font-size: 34px;
+  font-weight: bold;
+}
+
+.note {
+  color: #4e6b50;
+  font-size: 15px;
+}
+
+.chart {
+  height: 250px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+th,
+td {
+  padding: 6px 3px;
+  border-bottom: 1px solid #dcedc8;
+  text-align: left;
+}
+
+form {
+  display: inline;
+  white-space: nowrap;
+}
+
+select,
+input[type="number"] {
+  width: 52px;
+  padding: 5px;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+select {
+  width: auto;
+}
+
+button {
+  padding: 7px 14px;
+  margin: 2px 4px 2px 0;
+  font-family: inherit;
+  font-size: 16px;
+  border: 1px solid #2e7d32;
+  border-radius: 8px;
+  background: #2e7d32;
+  color: white;
+  cursor: pointer;
+}
+
+button.off {
+  background: #fdd835;
+  border-color: #c9a800;
+  color: #1b3a1e;
+}
+
+button.auto {
+  background: #fffde7;
+  color: #2e7d32;
+}
+
+/* the mode the bedroom is in now */
+button.chosen {
+  outline: 3px solid #fdd835;
+}
+
+footer {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 10px 20px 24px;
+  font-size: 14px;
+}
+
+/* one column on phones */
+@media (max-width: 700px) {
+  .cards,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
